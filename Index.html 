@@ -284,4 +284,95 @@ function mini(t){
  for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)cells+='<i class="'+(!x&&!y?"c":set.has(x+","+y)?"m":"")+'"></i>';
  return '<span class="mini">'+cells+'</span>';
 }
-function el(parent,html,fn,cls){const b=document
+function el(parent,html,fn,cls){const b=document.createElement("button");b.innerHTML=html;b.className=cls||"";b.onclick=fn;parent.append(b);return b}
+function setup(){
+ const sl=$("slots");sl.textContent="";
+ [0,1,2,"L",3,4].forEach(k=>{const lion=k==="L",t=lion?"leao":cfg.army[k];
+  const b=el(sl,token(t,0),()=>{slot=k;setup()},k===slot?"on":"");b.disabled=lion;b.setAttribute("aria-label",NAME[t])});
+ const bs=$("beasts");bs.textContent="";
+ Object.keys(C).forEach(t=>{const b=el(bs,token(t,0)+mini(t)+"<span><b>"+NAME[t]+"</b><br>"+C[t][2]+"</span>",()=>{cfg.army[slot]=t;slot=(slot+1)%5;setup()},"beast");b.disabled=!PICK.includes(t)});
+ const total=Object.values(cfg.deck).reduce((a,n)=>a+n,0),d=$("deck");d.textContent="";
+ $("decktitle").textContent="Baralho: "+total+" de "+MAX+" (até "+EACH+" iguais)";
+ for(const k in CARDS){const n=cfg.deck[k]||0,[name,cost,desc]=CARDS[k];
+  const info=document.createElement("div");info.innerHTML="<b>"+name+"</b> · energia "+cost+"<small>"+desc+"</small>";d.append(info);
+  el(d,"−",()=>{cfg.deck[k]=n-1;setup()}).disabled=!n;
+  const q=document.createElement("b");q.textContent=n;d.append(q);
+  el(d,"+",()=>{cfg.deck[k]=n+1;setup()}).disabled=n>=EACH||total>=MAX;
+ }
+ $("m1").className=mode===1?"on":"";$("m2").className=mode===2?"on":"";
+}
+$("artof").innerHTML=Object.keys(C).map(t=>'<option value="'+t+'">'+NAME[t]+'</option>').join("");
+$("art").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+ const c=document.createElement("canvas"),n=Math.min(im.width,im.height);c.width=c.height=200;
+ c.getContext("2d").drawImage(im,(im.width-n)/2,(im.height-n)/2,n,n,0,0,200,200);
+ custom[$("artof").value]=c.toDataURL("image/jpeg",.85);try{localStorage.setItem("arte",JSON.stringify(custom))}catch(x){}setup()};im.src=r.result};r.readAsDataURL(f)};
+
+/* partida */
+let shown=null;
+function clear(){sel=card=step=null}
+function after(){
+ clear();
+ if(S.win===null&&mode===1&&S.turn===1){render();aiTurn();return}
+ if(S.win===null&&mode===2&&S.turn!==view){view=S.turn;$("cvt").textContent="Vez do "+(view?"Rosa":"Verde");$("cover").hidden=false}
+ render();
+}
+function btn(text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;$("choices").append(b)}
+function tap(i){
+ if(busy||S.win!==null)return;
+ const p=S.b[i];
+ if(card){
+  const ok=targets(S,card,step).includes(i);
+  if(!ok){clear();return render()}
+  if(card==="renascer")cast(S,card,i,step.type);
+  else if(card==="portal"){if(!step){step={from:i};return render()}cast(S,card,step.from,i)}
+  else if(card==="meta"){step={at:i};return render()}
+  else cast(S,card,i);
+  clear();return S.win!==null?after():render();
+ }
+ if(sel!==null){const m=moves(S,sel).find(m=>m.to===i);if(m){move(S,m);return after()}}
+ sel=p&&p.side===ctrl(S)?i:null;shown=p?p.type:null;
+ if(p)S.log=NAME[p.type]+(p.frozen?" (congelado)":"")+(p.side===ctrl(S)?": toque numa casa marcada.":" (não é sua para mover agora).");
+ render();
+}
+function useCard(c){
+ if(busy||S.win!==null)return;
+ if(card===c){clear();return render()}
+ S.log=CARDS[c][0]+": "+CARDS[c][2];
+ if(!canPlay(c)){S.log+=S.used?" (já usou uma carta neste turno)":" (não dá para usar agora)";return render()}
+ sel=step=null;card=c;render();
+}
+function render(){
+ const me=mode===1?0:view,mineTurn=S.turn===me;
+ const go=card?(card==="renascer"&&!step?[]:targets(S,card,step)):sel!==null?moves(S,sel).map(m=>m.to):[];
+ const red=S.see&&mineTurn?threats(S):[];
+ const bd=$("board");bd.textContent="";
+ S.b.forEach((_,k)=>{const i=me?W*H-1-k:k,p=S.b[i],b=document.createElement("button");
+  b.className="sq"+(((i%W)+(i/W|0))%2?" d":"")+(i===sel?" sel":"")+(go.includes(i)?" go":"")+(red.includes(i)?" eye":"");
+  b.setAttribute("aria-label",p?NAME[p.type]+(p.side?" rosa":" verde"):"casa vazia "+(k+1));
+  if(p){const tag=(p.frozen?"❄️":"")+(p.shield&&(p.side===me||(S.see&&mineTurn))?"🛡️":"")+(p.asas?"🪶":"")+(p.sopro?"🔥":"");
+   b.innerHTML=token(p.type,p.side)+(tag?'<span class="tag">'+tag+'</span>':"")}
+  b.onclick=()=>tap(i);bd.append(b)});
+ const info=s=>(mode===1?(s?"Computador":"Você"):(s?"Rosa":"Verde"))+" · energia "+S.energy[s]+" · mão "+S.hand[s].length+" · baralho "+S.deck[s].length+" · caídos "+S.grave[s].length;
+ $("top").textContent=info(1-me);$("bottom").textContent=info(me);
+ $("msg").textContent=(S.win!==null?(mode===1?(S.win?"Derrota. ":"Vitória! "):"Vitória do "+(S.win?"Rosa":"Verde")+"! "):S.flip?"Mundo invertido: mova as peças "+(ctrl(S)?"rosas":"verdes")+". ":"")+S.log;
+ $("info").innerHTML=shown?mini(shown)+"<span><b>"+NAME[shown]+"</b><br>"+C[shown][2]+"</span>":"";
+ const ch=$("choices");ch.textContent="";
+ if(mineTurn&&!busy){
+  if(card==="inverter"||card==="oraculo")el(ch,"Usar agora",()=>{cast(S,card);clear();render()});
+  if(card==="roubo")[...new Set(S.hand[1-S.turn])].forEach(c=>el(ch,"Roubar "+CARDS[c][0],()=>{cast(S,"roubo",null,c);clear();render()}));
+  if(card==="renascer"&&!step)[...new Set(S.grave[S.turn].map(e=>e.type))].filter(t=>t!=="leao").forEach(t=>el(ch,NAME[t],()=>{step={type:t};render()}));
+  if(card==="meta"&&step)PICK.filter(t=>t!==S.b[step.at].type).forEach(t=>el(ch,NAME[t],()=>{cast(S,card,step.at,t);clear();render()}));
+ }
+ const h=$("hand");h.textContent="";
+ S.hand[me].forEach(c=>{const [n,cost,d]=CARDS[c];
+  el(h,"<b>"+n+"</b><i>Energia "+cost+"</i><span>"+d+"</span>",()=>useCard(c),"card"+(card===c?" on":"")+(mineTurn&&canPlay(c)?"":" no"))});
+ $("pass").disabled=busy||S.win!==null;
+}
+function show(game){$("setup").hidden=game;$("game").hidden=!game}
+function prepare(m){clearTimeout(timer);mode=m;busy=false;$("cover").hidden=true;show(false);setup()}
+function start(){S=fresh();view=0;busy=false;shown=null;clear();show(true);render();window.scrollTo?.(0,0)}
+$("m1").onclick=()=>prepare(1);$("m2").onclick=()=>prepare(2);$("new").onclick=()=>prepare(mode);$("go").onclick=start;
+$("pass").onclick=()=>{if(!busy&&S.win===null){S.log="Vez passada.";endTurn(S);after()}};
+$("cvb").onclick=()=>{$("cover").hidden=true};
+prepare(1);
+</script>
