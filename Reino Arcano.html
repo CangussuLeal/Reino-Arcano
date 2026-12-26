@@ -1,0 +1,489 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Reino Arcano</title>
+<meta name="claude:search" content="Jogo que mistura xadrez e duelo de cartas. Escolha suas criaturas mágicas e um baralho limitado de feitiços, depois lute num tabuleiro 6x8 contra o computador ou em dois jogadores.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito:wght@400;700&display=swap">
+<style>
+/* layout: placar rival, tabuleiro 6x8, placar próprio, mão de cartas */
+:root{color-scheme:dark;--bg:#14162b;--panel:#20244a;--a:#4b5296;--b:#373d77;--ink:#eef0ff;--mut:#a9aed6;--gold:#f2c14e;--p0:#2bb3a3;--p1:#d9508a}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Nunito,system-ui,sans-serif}
+main{max-width:420px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px;display:flex;flex-direction:column;gap:8px}
+h1{font:700 24px Cinzel,Georgia,serif;color:var(--gold);margin:0}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--a);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--gold)}
+button.on{border-color:var(--gold);color:var(--gold)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#board{display:grid;grid-template-columns:repeat(6,1fr);border:3px solid var(--gold);border-radius:6px;overflow:hidden}
+.sq{aspect-ratio:1;padding:0;border:0;border-radius:0;background:var(--a);display:grid;place-items:center;position:relative;min-width:0}
+.sq.d{background:var(--b)}
+.pc{width:82%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;line-height:0}
+.pc.s0{border-color:var(--p0)}.pc.s1{border-color:var(--p1)}
+.pc{border:3px solid;overflow:hidden;box-shadow:0 2px 6px #0009}
+.pc svg,.pc img{width:100%;height:100%;object-fit:cover;display:block}
+.sq.eye{background-image:linear-gradient(#ff4d4d66,#ff4d4d66)}
+#setup,#game{display:flex;flex-direction:column;gap:10px}
+h2{font:700 16px Cinzel,Georgia,serif;margin:4px 0;color:var(--gold)}
+.slots{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.slots button,.beast{padding:4px;min-width:0}
+.slots .pc,.beast .pc{width:100%}
+.beasts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.beast{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center;text-align:left;font-size:12px}
+.beast b{font-family:Cinzel,Georgia,serif}.beast span:last-child{grid-column:1/-1}
+.mini{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;width:100%;max-width:84px}
+.mini i{aspect-ratio:1;background:var(--b)}.mini i.m{background:var(--gold)}.mini i.c{background:var(--ink)}
+.deck{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center}
+.deck small{display:block}
+#info{display:flex;gap:10px;align-items:center}#info .mini{flex:0 0 70px}
+.sq.sel{box-shadow:inset 0 0 0 4px var(--gold)}
+.sq.go::after{content:"";position:absolute;inset:36%;border-radius:50%;background:var(--gold);pointer-events:none}
+.sq.go:has(.pc)::after{inset:2px;background:none;border:3px dashed var(--gold)}
+.tag{position:absolute;right:1px;bottom:0;font-size:13px}
+#msg{background:var(--panel);border-radius:8px;padding:8px 10px;min-height:3em}
+#choices{display:flex;gap:6px;flex-wrap:wrap}
+#hand{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}
+.card{flex:0 0 148px;scroll-snap-align:start;padding:5px;border:0;border-radius:12px;display:flex;flex-direction:column;gap:4px;text-align:left;font-size:11.5px;line-height:1.3;background:linear-gradient(160deg,var(--c),#0b0c18 120%);box-shadow:inset 0 0 0 2px #f2c14e88}
+.card .nm{display:flex;justify-content:space-between;align-items:center;gap:4px;background:#f3e9cf;color:#20160a;border-radius:6px;padding:2px 3px 2px 6px}
+.card .nm b{font:700 11px Cinzel,Georgia,serif}
+.orb{flex:0 0 20px;height:20px;border-radius:50%;background:#14162b;color:var(--gold);display:grid;place-items:center;font-weight:700}
+.card svg{width:100%;aspect-ratio:16/10;border:2px solid #0008;border-radius:4px;display:block}
+.card .tp{font-weight:700;color:#fff;padding:0 4px}
+.card .tx{flex:1;background:#f3e9cf;color:#20160a;border-radius:6px;padding:5px 6px}
+.card.no{filter:grayscale(.7) brightness(.7)}
+.card.on{box-shadow:0 0 0 3px var(--gold),0 0 14px var(--gold)}
+.vida{--c:#2f8f5b}.fogo{--c:#b03a2e}.mente{--c:#2b6cb0}.magia{--c:#6b46a8}
+#foe{display:flex;justify-content:center;gap:4px;min-height:52px;flex-wrap:wrap}
+.back{width:36px;height:52px;border-radius:6px;border:2px solid var(--gold);background:radial-gradient(circle,var(--p1) 0 18%,transparent 19%),repeating-linear-gradient(45deg,#2a1640 0 5px,#3d2160 5px 10px)}
+.peek{width:62px;border-radius:6px;padding:2px;background:var(--c);font-size:9px;text-align:center;line-height:1.1}
+.peek svg{width:100%;display:block;border-radius:3px}
+.deck .th{display:flex;gap:8px;align-items:center}.deck .th svg{flex:0 0 46px;width:46px;border-radius:4px}
+#fx{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;overflow:hidden}
+#fx.dim{background:#0a0b16d9}
+#fx h2{font-size:30px;margin:0;animation:pop .6s both;text-shadow:0 0 18px #f2c14e88}
+#fx p{margin:0;animation:pop .6s .15s both}
+#fx .card{flex:0 0 auto;width:210px;font-size:14px;animation:cast 1s both}
+#fx .back{width:120px;height:170px;animation:cast 1s both}
+#fx button{animation:pop .5s .4s both}
+.spark{position:absolute;top:-12px;width:8px;height:14px;background:var(--gold);animation:fall 2.4s linear infinite}
+.sq.hit::before{content:"";position:absolute;inset:0;z-index:2;background:radial-gradient(circle,#fff,var(--c) 45%,transparent 72%);animation:hit .9s both;pointer-events:none}
+#board.spin{animation:spin .9s ease-in-out}
+#report{background:var(--panel);border:2px solid var(--gold);border-radius:10px;padding:10px 12px}
+#report ul{margin:4px 0;padding-left:18px}
+@keyframes pop{from{opacity:0;transform:scale(.5)}}
+@keyframes cast{0%{opacity:0;transform:rotateY(90deg) scale(.4)}60%{opacity:1;transform:rotateY(0) scale(1.08)}100%{transform:scale(1)}}
+@keyframes hit{0%{opacity:0;transform:scale(.2)}35%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes spin{50%{transform:rotate(180deg) scale(.7)}100%{transform:rotate(360deg)}}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.spark{display:none}}
+small,.mut{color:var(--mut)}
+#cover{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:12px;text-align:center;padding:24px;z-index:5}
+details{background:var(--panel);border-radius:8px;padding:8px 10px}
+</style>
+<main>
+<div class="row"><h1>Reino Arcano</h1><div><button id="m1">Vs PC</button> <button id="m2">2 jogadores</button></div></div>
+<div id="setup">
+<p class="mut">Monte seu exército: toque numa vaga e depois numa criatura. O rival usa o mesmo exército, então os movimentos são previsíveis para os dois.</p>
+<div class="slots" id="slots"></div>
+<div class="beasts" id="beasts"></div>
+<label class="mut">Usar sua própria arte na criatura marcada abaixo<br><select id="artof"></select> <input type="file" id="art" accept="image/*"></label>
+<h2 id="decktitle"></h2>
+<div class="deck" id="deck"></div>
+<button id="go" class="on">Começar a batalha</button>
+</div>
+<div id="game" hidden>
+<div class="row mut" id="top"></div>
+<div id="foe" aria-label="Cartas do rival"></div>
+<div id="board"></div>
+<div class="row" id="bottom"></div>
+<div id="msg" aria-live="polite"></div>
+<div id="info"></div>
+<div id="report" hidden></div>
+<div id="choices"></div>
+<div id="hand"></div>
+<div class="row"><button id="pass">Passar a vez</button><button id="new">Mudar exército</button></div>
+</div>
+<details><summary>Regras e criaturas</summary>
+<p>Vence quem capturar o Leão rival. Não há xeque. Os Leões são imunes à Fúria do Vulcão. A cada turno você ganha 1 de energia e compra 1 carta do seu baralho, que não se renova. Use no máximo 1 carta e depois mova uma peça.</p>
+<p>Mundo Invertido: por uma rodada, cada jogador move as peças do outro, que atacam o próprio exército. Os Leões não se movem nem podem ser capturados.</p>
+<p>Lobos avançam 1 casa (2 no início), capturam na diagonal e viram Dragão na última linha.</p>
+</details>
+</main>
+<div id="fx" hidden></div>
+<div id="cover" hidden><h1 id="cvt"></h1><button id="cvb">Estou pronto</button></div>
+<script>
+const W=6,H=8,
+/* nome, valor, descrição do movimento, saltos, direções deslizantes, alcance */
+LINES=[[1,0],[-1,0],[0,1],[0,-1]],DIAG=[[1,1],[1,-1],[-1,1],[-1,-1]],ALL=LINES.concat(DIAG),
+oct=(a,b)=>[[a,b],[b,a],[-a,b],[-b,a],[a,-b],[b,-a],[-a,-b],[-b,-a]],L=oct(1,2),
+C={
+leao:["Leão",100,"1 casa em qualquer direção.",ALL,[],0],
+dragao:["Dragão",8,"Até 3 casas em linha ou diagonal.",[],ALL,3],
+golem:["Golem",5,"Linhas retas, sem limite.",[],LINES,9],
+grifo:["Grifo",4,"Diagonais, sem limite.",[],DIAG,9],
+unicornio:["Unicórnio",3,"Salta em L.",L,[],0],
+fenix:["Fênix",4,"Salta exatamente 2 casas, reto ou diagonal.",ALL.map(([a,b])=>[2*a,2*b]),[],0],
+urso:["Urso",3,"Até 2 casas em linha reta.",[],LINES,2],
+serpente:["Serpente",3,"1 na diagonal ou salta 3 em linha reta.",DIAG.concat(LINES.map(([a,b])=>[3*a,3*b])),[],0],
+tigre:["Tigre",3,"Salto longo: 3 casas e 1 para o lado.",oct(1,3),[],0],
+lobo:["Lobo",1,"Avança 1 (2 no início) e captura na diagonal.",[],[],0]},
+NAME={},VAL={},PICK=Object.keys(C).filter(t=>t!=="leao"&&t!=="lobo");
+for(const t in C){NAME[t]=C[t][0];VAL[t]=C[t][1]}
+
+/* arte original em vetor */
+const P=(d,f)=>'<path d="'+d+'" fill="'+f+'"/>',
+eyes=(y,d,c)=>P("M"+(50-d-7)+" "+y+"l12 1-4 6z M"+(50+d+7)+" "+y+"l-12 1 4 6z",c),
+ART={
+leao:["#7a3b12",P("M50 4L66 15 84 14 82 32 96 48 83 62 86 82 66 82 50 97 34 82 14 82 17 62 4 48 18 32 16 14 34 15Z","#b5561d")+P("M50 18L72 30 70 62 50 84 30 62 28 30Z","#f0b44c")+P("M40 57H60L50 68Z","#5a2408")+P("M50 68L40 76M50 68L60 76","none")+eyes(40,6,"#fff6c8")+P("M36 22L42 8 50 18 58 8 64 22Z","#ffe27a")],
+dragao:["#3a0d16",P("M22 40L4 4 36 26ZM78 40L96 4 64 26Z","#e8d9b0")+P("M50 14L76 30 72 56 60 70 58 92 42 92 40 70 28 56 24 30Z","#b3202c")+P("M50 18L60 40 50 66 40 40Z","#e2533a")+eyes(40,7,"#ffd23f")+P("M42 80L46 90 50 80 54 90 58 80Z","#fff")+P("M41 68h5v4h-5zM54 68h5v4h-5z","#2a0508")],
+golem:["#1d2b22",P("M28 16L68 10 82 30 80 70 66 90 30 88 16 66 18 32Z","#8d8676")+P("M28 16L50 34 68 10ZM16 66L36 58 30 88Z","#6d675a")+P("M22 38H78L74 50H26Z","#3b372f")+P("M31 41h12v6H31zM57 41h12v6H57z","#6dffc0")+P("M36 68h28v7H36z","#2c2923")+P("M60 14L54 30 62 38 58 40 49 30Z","#5f9c58")],
+grifo:["#12324f",P("M6 26L34 40 12 46 34 56 16 70 46 70ZM94 26L66 40 88 46 66 56 84 70 54 70Z","#c9a15a")+P("M50 8L72 24 70 60 50 74 30 60 28 24Z","#f3ead2")+P("M38 46H62L58 70 50 92 48 70Z","#f0a52a")+eyes(32,6,"#d9480f")+P("M34 20L22 4 44 14ZM66 20L78 4 56 14Z","#c9a15a")],
+unicornio:["#3b2a63",P("M62 20C92 30 92 70 74 92 74 70 68 56 58 50Z","#b57bee")+P("M34 26L60 20 68 46 56 72 46 90 30 88 26 66 16 56Z","#f4f1ff")+P("M34 26L28 8 44 22ZM58 21L68 6 68 30Z","#ddd6fa")+P("M40 24L49 2 52 23Z","#ffd66b")+P("M32 44l12-2-5 8z","#4b2a9a")+P("M28 74l6 0-3 5z","#8a6aa8")],
+fenix:["#4a1204",P("M50 96C30 82 36 70 44 62 20 66 6 48 4 22 18 40 32 40 40 44 28 34 28 16 36 6 38 24 50 28 50 36 50 28 62 24 64 6 72 16 72 34 60 44 68 40 82 40 96 22 94 48 80 66 56 62 64 70 70 82 50 96Z","#ff7a18")+P("M50 30L62 46 56 72 50 88 44 72 38 46Z","#ffd23f")+P("M44 48l5 2-4 4zM56 48l-5 2 4 4z","#4a1204")+P("M46 56H54L50 68Z","#c2410c")],
+urso:["#10303a",'<circle cx="24" cy="26" r="15" fill="#6b4226"/><circle cx="76" cy="26" r="15" fill="#6b4226"/>'+P("M50 16C80 16 88 44 82 66 76 86 62 92 50 92 38 92 24 86 18 66 12 44 20 16 50 16Z","#8b5a33")+P("M50 52C66 52 70 68 66 76 60 88 40 88 34 76 30 68 34 52 50 52Z","#d9b48a")+P("M42 60H58L50 70Z","#2b160a")+eyes(40,8,"#bff3ff")+P("M40 78L50 74 60 78 56 82 44 82Z","#3a1d0d")],
+serpente:["#0d2f1c",P("M50 6C86 8 98 40 78 62L62 74 60 94 40 94 38 74 22 62C2 40 14 8 50 6Z","#1f8a4c")+P("M50 22L68 38 60 66 50 74 40 66 32 38Z","#b7e36b")+eyes(38,3,"#ff3d3d")+P("M48 74L48 86 42 94 50 89 58 94 52 86 52 74Z","#e11d48")+P("M42 66l3 10 3-9zM58 66l-3 10-3-9z","#fff")],
+tigre:["#14233f",P("M18 36L16 8 40 22ZM82 36L84 8 60 22Z","#f08a1d")+P("M50 16C78 16 88 36 84 58L94 66 74 72 62 90 38 90 26 72 6 66 16 58C12 36 22 16 50 16Z","#f59a23")+P("M50 18L45 36 50 44 55 36ZM18 44L34 48 17 52ZM82 44L66 48 83 52ZM30 22L40 34 28 32ZM70 22L60 34 72 32Z","#1c1208")+P("M36 62H64L60 82 40 82Z","#fff3df")+P("M43 62H57L50 70Z","#7c2d12")+eyes(44,6,"#9dff7a")],
+lobo:["#1a1f3a",P("M20 44L18 4 44 28ZM80 44L82 4 56 28Z","#8793a8")+P("M50 22L80 40 90 66 68 66 58 90 42 90 32 66 10 66 20 40Z","#aab4c6")+P("M50 40L62 64 56 88 44 88 38 64Z","#eef2f8")+P("M43 76H57L50 86Z","#151a26")+eyes(46,6,"#ffd23f")]};
+let custom={};try{custom=JSON.parse(localStorage.getItem("arte"))||{}}catch(e){}
+const svg=t=>custom[t]?'<img alt="" src="'+custom[t]+'">':'<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="'+ART[t][0]+'"/><circle cx="50" cy="46" r="40" fill="#fff" opacity=".09"/>'+ART[t][1]+'</svg>',
+token=(t,side)=>'<span class="pc s'+side+'">'+svg(t)+'</span>';
+
+const CARDS={
+renascer:["Renascer",4,"Uma criatura sua que caiu volta às duas primeiras linhas."],
+ressurgir:["Ciclo da Vida",4,"Escolha uma casa: voltam as criaturas, suas e rivais, que caíram nela ou ao redor."],
+vulcao:["Fúria do Vulcão",5,"Escolha uma peça sua: todas as que estão a 1 casa dela morrem, suas e rivais."],
+sombras:["Troca de Sombras",3,"Armadilha: se a peça for atacada, um Lobo seu cai no lugar. Sem outro Lobo, o golpe é bloqueado."],
+meta:["Metamorfose",3,"Transforme uma peça sua em outra criatura."],
+asas:["Asas Encantadas",2,"Neste turno, a peça também pode saltar em L."],
+sopro:["Sopro Arcano",3,"Neste turno, a peça pode capturar a até 2 casas sem sair do lugar."],
+gelo:["Prisão de Gelo",2,"Uma peça rival (menos o Leão) fica parada no próximo turno."],
+portal:["Portal",2,"Leve uma peça sua (menos o Leão) a uma casa vazia na sua metade."],
+inverter:["Mundo Invertido",5,"Vira o tabuleiro e, por uma rodada, você controla as peças rivais."],
+oraculo:["Olho do Oráculo",1,"Mostra em vermelho onde o rival pode mover e revela as armadilhas dele."],
+roubo:["Mão Furtiva",3,"Veja as cartas do rival e roube uma."]};
+const MAX=10,EACH=2;
+const F=(d,c,w)=>'<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="'+(w||4)+'" stroke-linecap="round" stroke-linejoin="round"/>',
+O=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>',
+/* categoria, tipo, desenho */
+LOOK={
+renascer:["vida","Feitiço · Vida",P("M80 90C50 70 62 50 74 46 50 46 36 30 34 14 52 30 66 26 76 36 66 22 72 10 80 4 88 10 94 22 84 36 94 26 108 30 126 14 124 30 110 46 86 46 98 50 110 70 80 90Z","#ffd23f")+O(80,40,8,"#fff")],
+ressurgir:["vida","Feitiço · Vida",F("M46 50A34 34 0 0 1 108 28M114 50A34 34 0 0 1 52 72","#b7f7c4",7)+P("M108 14L112 34 92 32ZM52 86L48 66 68 68Z","#b7f7c4")+P("M80 34C98 44 96 62 80 68 64 62 62 44 80 34Z","#4ade80")],
+vulcao:["fogo","Feitiço · Destruição",P("M20 94L62 40 74 48 86 40 100 46 142 94Z","#3b2420")+P("M62 40L74 48 86 40 82 62 76 56 72 76 66 52Z","#ff7a18")+O(74,24,10,"#ffd23f")+O(58,14,6,"#ff7a18")+O(96,18,8,"#ff7a18")+O(110,34,4,"#ffd23f")],
+sombras:["magia","Armadilha",P("M80 8L116 22C114 58 102 80 80 92 58 80 46 58 44 22Z","#231942")+F("M80 8L116 22C114 58 102 80 80 92 58 80 46 58 44 22Z","#c4a7ff")+P("M60 46L68 30 76 42H84L92 30 100 46 80 68Z","#c4a7ff")],
+meta:["magia","Feitiço · Transformação",F("M80 50a8 8 0 0 1 8 8 16 16 0 0 1-30-4 24 24 0 0 1 44-14 32 32 0 0 1-14 46","#f0abfc",6)+O(40,24,5,"#fff")+O(122,70,7,"#fff")+O(118,20,3,"#fff")],
+asas:["magia","Encantamento",P("M76 70C46 72 22 50 16 16 34 32 46 30 56 34 48 34 40 30 34 30 46 50 60 50 72 52ZM84 70C114 72 138 50 144 16 126 32 114 30 104 34 112 34 120 30 126 30 114 50 100 50 88 52Z","#fff3c4")+O(80,62,8,"#ffd23f")],
+sopro:["fogo","Encantamento",P("M14 50C50 40 70 8 146 20 112 30 128 40 146 50 112 54 130 68 146 80 70 92 50 62 14 50Z","#ff7a18")+P("M14 50C54 46 80 34 118 40 96 48 108 54 122 60 76 68 52 56 14 50Z","#ffe27a")],
+gelo:["mente","Feitiço · Controle",F("M80 10V90M45 30L115 70M45 70L115 30M70 16L80 26 90 16M70 84L80 74 90 84","#dff7ff",5)+P("M80 36L94 50 80 64 66 50Z","#7dd3fc")],
+portal:["magia","Feitiço · Movimento",'<ellipse cx="80" cy="50" rx="30" ry="42" fill="#12051f"/>'+F("M80 8C40 8 40 92 80 92 120 92 120 8 80 8","#f0abfc",6)+F("M80 26C62 30 60 70 80 72 96 68 96 40 82 40","#7dd3fc",5)],
+inverter:["mente","Feitiço · Caos",F("M50 66V26L34 42M50 26L66 42M110 34V74L94 58M110 74L126 58","#fff",8)+O(80,50,7,"#ffd23f")],
+oraculo:["mente","Feitiço · Visão",P("M16 50C46 8 114 8 144 50 114 92 46 92 16 50Z","#eaf6ff")+O(80,50,24,"#2563eb")+O(80,50,11,"#08122b")+O(88,42,5,"#fff")],
+roubo:["mente","Feitiço · Astúcia",'<rect x="84" y="16" width="44" height="62" rx="6" fill="#f3e9cf" transform="rotate(14 106 47)"/>'+P("M20 84L40 56 62 40 70 46 58 58 92 36 100 42 76 62 102 52 104 60 74 76 52 84 36 96Z","#1b1030")+O(108,46,8,"#d9508a")]},
+cardArt=k=>'<svg viewBox="0 0 160 100" aria-hidden="true"><rect width="160" height="100" fill="'+({vida:"#135c3a",fogo:"#6e1d14",mente:"#163a6b",magia:"#3b2069"})[LOOK[k][0]]+'"/><circle cx="80" cy="50" r="46" fill="#fff" opacity=".1"/>'+LOOK[k][2]+'</svg>',
+cardHTML=k=>{const [n,c,d]=CARDS[k];return '<span class="nm"><b>'+n+'</b><span class="orb">'+c+'</span></span>'+cardArt(k)+'<span class="tp">'+LOOK[k][1]+'</span><span class="tx">'+d+'</span>'};
+let cfg={army:["golem","unicornio","dragao","grifo","fenix"],deck:{renascer:1,vulcao:1,sombras:1,meta:1,asas:1,gelo:1,inverter:1,oraculo:1,roubo:1,ressurgir:1}};
+let S,mode=1,sel=null,card=null,step=null,view=0,busy=false,timer,slot=0;
+const mk=(type,side)=>({type,side});
+function shuffled(){const d=Object.entries(cfg.deck).flatMap(([k,n])=>Array(n).fill(k));for(let i=d.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[d[i],d[j]]=[d[j],d[i]]}return d}
+function fresh(){
+ const b=Array(W*H).fill(null),a=cfg.army,back=[a[0],a[1],a[2],"leao",a[3],a[4]];
+ back.forEach((t,x)=>{b[x]=mk(t,1);b[W*7+x]=mk(t,0);b[W+x]=mk("lobo",1);b[W*6+x]=mk("lobo",0)});
+ const deck=[shuffled(),shuffled()],hand=deck.map(d=>d.splice(0,3));
+ return{b,turn:0,energy:[3,2],deck,hand,grave:[[],[]],flip:0,used:false,see:false,win:null,n:0,hist:[],fx:null,log:"Sua vez. Toque numa carta ou numa peça."};
+}
+const inb=(x,y)=>x>=0&&x<W&&y>=0&&y<H,
+dist=(i,j)=>Math.max(Math.abs(i%W-j%W),Math.abs((i/W|0)-(j/W|0))),
+ctrl=s=>s.flip?1-s.turn:s.turn;
+function moves(s,i){
+ const p=s.b[i];if(!p||p.frozen||(s.flip&&p.type==="leao"))return[];
+ const x=i%W,y=i/W|0,out=[],foe=s.flip?p.side:1-p.side;
+ const enemy=t=>t&&t.side===foe&&!(s.flip&&t.type==="leao")&&t!==p;
+ const add=(nx,ny,cap,quiet)=>{if(!inb(nx,ny))return false;const j=ny*W+nx,t=s.b[j];
+  if(!t){if(quiet)out.push({from:i,to:j});return true}if(cap&&enemy(t))out.push({from:i,to:j});return false};
+ const jump=d=>d.forEach(([a,c])=>add(x+a,y+c,true,true));
+ if(p.type==="lobo"){const f=p.side?1:-1;
+  if(add(x,y+f,false,true)&&y===(p.side?1:6))add(x,y+2*f,false,true);
+  add(x-1,y+f,true,false);add(x+1,y+f,true,false)}
+ else{jump(C[p.type][3]);C[p.type][4].forEach(([a,c])=>{for(let k=1;k<=C[p.type][5]&&add(x+a*k,y+c*k,true,true);k++);})}
+ if(p.asas)jump(L);
+ if(p.sopro)s.b.forEach((t,j)=>{if(enemy(t)&&dist(i,j)<=2){const k=out.findIndex(m=>m.to===j);if(k>=0)out.splice(k,1);out.push({from:i,to:j,ranged:true})}});
+ return out.filter((m,k)=>out.findIndex(n=>n.to===m.to)===k);
+}
+const note=(s,e)=>s.hist.push({r:(s.n/2|0)+1,side:s.turn,...e});
+function kill(s,j,by){const t=s.b[j];s.b[j]=null;note(s,{k:"morte",alvo:t.type,dono:t.side,by});s.grave[t.side].push({type:t.type,at:j});if(t.type==="leao")s.win=1-t.side}
+function move(s,m){
+ const p=s.b[m.from],t=s.b[m.to];s.fx=null;
+ if(t&&t.shield){note(s,{k:"armadilha",alvo:t.type});s.fx={c:"sombras",side:t.side,sq:[m.to],big:true,hit:true};delete t.shield;const w=s.b.findIndex((q,j)=>q&&q.side===t.side&&q.type==="lobo"&&j!==m.to&&j!==m.from);
+  if(w>=0)kill(s,w,"sombras");s.log="Troca de Sombras! O golpe contra "+NAME[t.type]+" foi desviado."}
+ else{if(t){s.fx={c:"vulcao",sq:[m.to]};kill(s,m.to,p.type);s.log=NAME[p.type]+" capturou "+NAME[t.type]+"."}else s.log=NAME[p.type]+" avançou.";
+  if(!m.ranged){s.b[m.to]=p;s.b[m.from]=null;
+   if(p.type==="lobo"&&!s.flip&&(m.to/W|0)===(p.side?7:0)){p.type="dragao";s.log="Um Lobo virou Dragão!";note(s,{k:"promo"});s.fx={c:"renascer",sq:[m.to]}}}}
+ endTurn(s);
+}
+const flipAt=i=>(H-1-(i/W|0))*W+i%W;
+function mirror(s){const n=Array(W*H).fill(null);s.b.forEach((p,i)=>n[flipAt(i)]=p);s.b=n;s.grave.forEach(g=>g.forEach(e=>e.at=flipAt(e.at)))}
+function endTurn(s){
+ s.b.forEach(p=>{if(!p)return;delete p.asas;delete p.sopro;if(p.side===s.turn)delete p.frozen});
+ s.see=false;
+ if(s.flip&&--s.flip===0){mirror(s);s.log+=" O tabuleiro voltou ao normal."}
+ if(s.win!==null)return;
+ s.n++;s.turn=1-s.turn;s.used=false;const t=s.turn;
+ s.energy[t]=Math.min(8,s.energy[t]+1);if(s.hand[t].length<5&&s.deck[t].length)s.hand[t].push(s.deck[t].shift());
+}
+/* quem volta com o Ciclo da Vida, e onde */
+function returning(s,i){
+ const taken=new Set(),out=[];
+ s.grave.forEach((g,side)=>g.forEach(e=>{if(e.type==="leao"||dist(i,e.at)>1)return;
+  const free=j=>!s.b[j]&&!taken.has(j);
+  const at=free(e.at)?e.at:s.b.findIndex((q,j)=>dist(i,j)<=1&&free(j));
+  if(at>=0){taken.add(at);out.push({e,side,at})}}));
+ return out;
+}
+const blast=(s,i)=>s.b.flatMap((p,j)=>p&&j!==i&&dist(i,j)===1&&p.type!=="leao"?[j]:[]);
+function targets(s,c,st){
+ const me=s.turn,r=[];
+ s.b.forEach((p,i)=>{const y=i/W|0,mine=p&&p.side===me;
+  if(st&&st.type){if(!p&&(me?y<2:y>5))r.push(i);return}
+  if(st&&st.from!==undefined){if(!p&&(me?y<4:y>3))r.push(i);return}
+  if(c==="sombras"&&mine&&!p.shield)r.push(i);
+  if((c==="asas"&&mine&&p.type!=="unicornio")||(c==="sopro"&&mine))r.push(i);
+  if((c==="meta"||c==="portal")&&mine&&p.type!=="leao")r.push(i);
+  if(c==="gelo"&&p&&!mine&&p.type!=="leao"&&!p.frozen)r.push(i);
+  if(c==="vulcao"&&mine&&blast(s,i).length)r.push(i);
+  if(c==="ressurgir"&&returning(s,i).length)r.push(i);
+ });return r;
+}
+function cast(s,c,i,opt){
+ const me=s.turn,p=s.b[i],old=s.b.map(q=>JSON.stringify(q)),antes=material(s,me),entry={k:"carta",c};
+ note(s,entry);
+ s.energy[me]-=CARDS[c][1];s.hand[me].splice(s.hand[me].indexOf(c),1);s.used=true;s.log="Carta usada: "+CARDS[c][0]+".";
+ if(c==="renascer"){s.b[i]=mk(opt,me);s.grave[me].splice(s.grave[me].findIndex(e=>e.type===opt),1)}
+ if(c==="ressurgir")for(const r of returning(s,i)){s.b[r.at]=mk(r.e.type,r.side);s.grave[r.side].splice(s.grave[r.side].indexOf(r.e),1)}
+ if(c==="vulcao")blast(s,i).forEach(j=>kill(s,j,"vulcao"));
+ if(c==="sombras")p.shield=true;
+ if(c==="meta")p.type=opt;
+ if(c==="asas")p.asas=true;
+ if(c==="sopro")p.sopro=true;
+ if(c==="gelo")p.frozen=true;
+ if(c==="portal"){s.b[opt]=p;s.b[i]=null}
+ if(c==="inverter"){mirror(s);s.flip=2}
+ if(c==="oraculo")s.see=true;
+ if(c==="roubo"){const h=s.hand[1-me];h.splice(h.indexOf(opt),1);s.hand[me].push(opt);entry.roubada=opt}
+ entry.saldo=material(s,me)-antes;
+ s.fx={c,side:me,big:true,sq:s.b.flatMap((q,j)=>JSON.stringify(q)!==old[j]?[j]:[])};
+}
+const NOTARGET=["inverter","renascer","oraculo","roubo"];
+function canPlay(c,s=S){
+ const me=s.turn;
+ if(s.used||s.energy[me]<CARDS[c][1]||(c==="inverter"&&s.flip))return false;
+ if(c==="renascer")return s.grave[me].some(e=>e.type!=="leao")&&s.b.some((p,i)=>!p&&(me?i<2*W:i>=6*W));
+ if(c==="roubo")return s.hand[1-me].length>0;
+ return NOTARGET.includes(c)||targets(s,c).length>0;
+}
+/* casas que o rival poderá alcançar */
+function threats(s){
+ const a=structuredClone(s),back=a.flip===1;
+ if(back)mirror(a);
+ a.flip=a.flip===2?1:0;a.turn=1-a.turn;
+ const t=all(a).map(m=>m.to);return back?t.map(flipAt):t;
+}
+
+/* computador */
+const all=s=>{const side=ctrl(s);return s.b.flatMap((p,i)=>p&&p.side===side?moves(s,i):[])};
+const material=(s,me)=>s.b.reduce((a,p)=>p?a+(p.side===me?1:-1)*VAL[p.type]:a,0);
+function best(s){
+ const me=s.turn;let top=null;
+ for(const m of all(s)){
+  const a=structuredClone(s);a.b.forEach(p=>{if(p&&p.side!==me)delete p.shield});move(a,m);
+  let v;
+  if(a.win!==null)v=a.win===me?1e4:-1e4;else{const base=material(a,me);v=base;
+   for(const r of all(a)){const t=a.b[r.to];if(t&&!t.shield)v=Math.min(v,base+(t.side===me?-1:1)*VAL[t.type])}
+   v+=Math.random()*.4+(s.b[m.from].type==="lobo"?.15:0)+((m.to/W|0)-(m.from/W|0))*(me?.05:-.05)}
+  if(!top||v>top.v)top={m,v};
+ }return top;
+}
+function aiCard(){
+ const me=S.turn;
+ if(S.hand[me].includes("roubo")&&canPlay("roubo")){const o=[...S.hand[1-me]].sort((a,b)=>CARDS[b][1]-CARDS[a][1])[0];cast(S,"roubo",null,o);return CARDS.roubo[0]}
+ const base=best(S);let pick=null,score=(base?base.v:-1e3)+1.5;
+ for(const c of new Set(S.hand[me])){
+  if(c==="oraculo"||c==="roubo"||!canPlay(c))continue;
+  const opts=[];
+  if(c==="inverter")opts.push([null]);
+  else if(c==="renascer"){const t=S.grave[me].filter(e=>e.type!=="leao").sort((a,b)=>VAL[b.type]-VAL[a.type])[0].type;for(const i of targets(S,c,{type:t}))opts.push([i,t])}
+  else for(const i of targets(S,c)){
+   if(c==="meta")for(const t of ["dragao","golem","fenix"]){if(t!==S.b[i].type)opts.push([i,t])}
+   else if(c==="portal"){for(const j of targets(S,c,{from:i}))opts.push([i,j])}
+   else opts.push([i])}
+  for(const [i,o] of opts){const a=structuredClone(S);cast(a,c,i,o);const r=best(a);
+   let v=r?r.v:-1e3;if(c==="sombras"&&a.b[i].type==="leao")v+=.3;
+   if(v>score){score=v;pick=[c,i,o]}}
+ }
+ if(pick)cast(S,...pick);
+ return pick?CARDS[pick[0]][0]:null;
+}
+function aiTurn(){
+ busy=true;render();
+ later(()=>{const used=aiCard();render();
+  flush(()=>later(()=>{const r=best(S);if(r)move(S,r.m);else endTurn(S);
+   if(used)S.log=(used===CARDS.sombras[0]?"Rival armou uma armadilha. ":"Rival usou "+used+". ")+S.log;
+   render();flush(()=>{busy=false;render();if(S.win!==null)finish()})},300))},500);
+}
+
+/* animações */
+let timers=[];
+const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+function stop(){timers.forEach(clearTimeout);timers=[];$("fx").hidden=true;$("board").className=""}
+function overlay(html,dim){const f=$("fx");f.innerHTML=html;f.className=dim?"dim":"";f.hidden=false}
+function flush(done){const f=S.fx;S.fx=null;if(!f)return done();
+ const viewer=mode===1?0:view,secret=f.c==="sombras"&&!f.hit&&f.side!==viewer;
+ const hits=()=>{$("fx").hidden=true;
+  if(f.c==="inverter")$("board").className="spin";
+  if(!secret)f.sq.forEach(i=>{const b=$("board").children?.[viewer?W*H-1-i:i];if(b)b.className+=" hit "+LOOK[f.c][0]});
+  later(()=>{$("board").className="";render();done()},900)};
+ if(!f.big)return hits();
+ const who=mode===1?(f.side?"O rival":"Você"):(f.side?"Rosa":"Verde");
+ overlay(secret?'<span class="back"></span><h2>Armadilha armada</h2>':'<span class="card '+LOOK[f.c][0]+'">'+cardHTML(f.c)+'</span><p>'+who+(f.c==="sombras"?": Troca de Sombras":" ativou a magia")+'</p>',true);
+ later(hits,1600);
+}
+function finish(){
+ const w=S.win,title=mode===1?(w?"Derrota":"Vitória!"):"Vitória do "+(w?"Rosa":"Verde")+"!";
+ let sparks="";if(!(mode===1&&w))for(let k=0;k<26;k++)sparks+='<i class="spark" style="left:'+(k*37%100)+'%;animation-delay:'+(k%9)/4+'s"></i>';
+ overlay(sparks+'<h2>Fim de jogo</h2><h2>'+title+'</h2><p>O Leão '+(w?"verde":"rosa")+' caiu na rodada '+((S.n/2|0)+1)+'.</p>',true);
+ const f=$("fx");
+ el(f,"Ver estratégias",()=>{f.hidden=true;$("report").scrollIntoView?.({behavior:"smooth"})});
+ el(f,"Jogar de novo",start);
+ report();
+}
+/* resumo montado só a partir do que aconteceu na partida */
+function analysis(s){
+ const w=s.win,cards=side=>s.hist.filter(e=>e.k==="carta"&&e.side===side),
+ lost=side=>s.hist.filter(e=>e.k==="morte"&&e.dono===side),
+ fim=s.hist.find(e=>e.k==="morte"&&e.alvo==="leao"),rounds=(s.n/2|0)+1,
+ pts=side=>lost(1-side).reduce((a,e)=>a+(e.alvo==="leao"?0:VAL[e.alvo]),0),tags=[],count={};
+ s.hist.forEach(e=>{if(e.k==="morte"&&e.dono!==w&&C[e.by])count[e.by]=(count[e.by]||0)+1});
+ const top=Object.entries(count).sort((a,b)=>b[1]-a[1])[0];
+ if(fim&&C[fim.by])tags.push("Golpe final: "+NAME[fim.by]+" capturou o Leão"+(fim.side!==w?" (com a peça controlada)":"")+".");
+ if(rounds<=8)tags.push("Ataque relâmpago: a partida acabou em "+rounds+" rodadas.");
+ else if(rounds>=20)tags.push("Guerra de resistência: "+rounds+" rodadas de disputa.");
+ const a=pts(w),b=pts(1-w);
+ if(a>=b+3)tags.push("Vantagem de peças: "+a+" pontos capturados contra "+b+".");
+ else if(b>=a+3)tags.push("Virada: venceu mesmo capturando menos ("+a+" pontos contra "+b+").");
+ else tags.push("Disputa equilibrada em peças: "+a+" pontos contra "+b+".");
+ if(top&&top[1]>1)tags.push("Peça decisiva: "+NAME[top[0]]+", com "+top[1]+" capturas.");
+ if(!cards(w).length)tags.push("Xadrez puro: venceu sem usar nenhuma carta.");
+ const best=cards(w).filter(e=>e.saldo>0).sort((x,y)=>y.saldo-x.saldo)[0];
+ if(best)tags.push("Carta de maior impacto: "+CARDS[best.c][0]+" na rodada "+best.r+" (+"+best.saldo+" pontos).");
+ return{tags,w:cards(w),l:cards(1-w)};
+}
+function report(){
+ const r=analysis(S),list=c=>c.length?"<ul>"+c.map(e=>"<li>Rodada "+e.r+": "+CARDS[e.c][0]+(e.roubada?" (roubou "+CARDS[e.roubada][0]+")":"")+"</li>").join("")+"</ul>":"<p>Nenhuma.</p>";
+ $("report").innerHTML="<h2>Como a partida foi vencida</h2><ul>"+r.tags.map(t=>"<li>"+t+"</li>").join("")+"</ul><h2>Cartas do vencedor</h2>"+list(r.w)+"<h2>Cartas do derrotado</h2>"+list(r.l);
+ $("report").hidden=false;
+}
+
+/* preparação */
+const $=id=>document.getElementById(id);
+function mini(t){
+ let cells="";
+ const set=new Set();
+ if(t==="lobo"){set.add("0,-1").add("0,-2").add("1,-1").add("-1,-1")}
+ else{C[t][3].forEach(([a,b])=>set.add(a+","+b));C[t][4].forEach(([a,b])=>{for(let k=1;k<=Math.min(3,C[t][5]);k++)set.add(a*k+","+b*k)})}
+ for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++)cells+='<i class="'+(!x&&!y?"c":set.has(x+","+y)?"m":"")+'"></i>';
+ return '<span class="mini">'+cells+'</span>';
+}
+function el(parent,html,fn,cls){const b=document.createElement("button");b.innerHTML=html;b.className=cls||"";b.onclick=fn;parent.append(b);return b}
+function setup(){
+ const sl=$("slots");sl.textContent="";
+ [0,1,2,"L",3,4].forEach(k=>{const lion=k==="L",t=lion?"leao":cfg.army[k];
+  const b=el(sl,token(t,0),()=>{slot=k;setup()},k===slot?"on":"");b.disabled=lion;b.setAttribute("aria-label",NAME[t])});
+ const bs=$("beasts");bs.textContent="";
+ Object.keys(C).forEach(t=>{const b=el(bs,token(t,0)+mini(t)+"<span><b>"+NAME[t]+"</b><br>"+C[t][2]+"</span>",()=>{cfg.army[slot]=t;slot=(slot+1)%5;setup()},"beast");b.disabled=!PICK.includes(t)});
+ const total=Object.values(cfg.deck).reduce((a,n)=>a+n,0),d=$("deck");d.textContent="";
+ $("decktitle").textContent="Baralho: "+total+" de "+MAX+" (até "+EACH+" iguais)";
+ for(const k in CARDS){const n=cfg.deck[k]||0,[name,cost,desc]=CARDS[k];
+  const info=document.createElement("div");info.className="th";info.innerHTML=cardArt(k)+"<span><b>"+name+"</b> · energia "+cost+"<small>"+desc+"</small></span>";d.append(info);
+  el(d,"−",()=>{cfg.deck[k]=n-1;setup()}).disabled=!n;
+  const q=document.createElement("b");q.textContent=n;d.append(q);
+  el(d,"+",()=>{cfg.deck[k]=n+1;setup()}).disabled=n>=EACH||total>=MAX;
+ }
+ $("m1").className=mode===1?"on":"";$("m2").className=mode===2?"on":"";
+}
+$("artof").innerHTML=Object.keys(C).map(t=>'<option value="'+t+'">'+NAME[t]+'</option>').join("");
+$("art").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+ const c=document.createElement("canvas"),n=Math.min(im.width,im.height);c.width=c.height=200;
+ c.getContext("2d").drawImage(im,(im.width-n)/2,(im.height-n)/2,n,n,0,0,200,200);
+ custom[$("artof").value]=c.toDataURL("image/jpeg",.85);try{localStorage.setItem("arte",JSON.stringify(custom))}catch(x){}setup()};im.src=r.result};r.readAsDataURL(f)};
+
+/* partida */
+let shown=null;
+function clear(){sel=card=step=null}
+function after(){
+ clear();render();
+ flush(()=>{
+  if(S.win!==null){render();return finish()}
+  if(mode===1&&S.turn===1)return aiTurn();
+  if(mode===2&&S.turn!==view){view=S.turn;$("cvt").textContent="Vez do "+(view?"Rosa":"Verde");$("cover").hidden=false}
+  render();
+ });
+}
+function btn(text,fn){const b=document.createElement("button");b.textContent=text;b.onclick=fn;$("choices").append(b)}
+function doCast(...a){cast(S,...a);clear();render();flush(render)}
+function tap(i){
+ if(busy||S.win!==null)return;
+ const p=S.b[i];
+ if(card){
+  const ok=targets(S,card,step).includes(i);
+  if(!ok){clear();return render()}
+  if(card==="renascer")return doCast(card,i,step.type);
+  else if(card==="portal"){if(!step){step={from:i};return render()}return doCast(card,step.from,i)}
+  else if(card==="meta"){step={at:i};return render()}
+  else return doCast(card,i);
+ }
+ if(sel!==null){const m=moves(S,sel).find(m=>m.to===i);if(m){move(S,m);return after()}}
+ sel=p&&p.side===ctrl(S)?i:null;shown=p?p.type:null;
+ if(p)S.log=NAME[p.type]+(p.frozen?" (congelado)":"")+(p.side===ctrl(S)?": toque numa casa marcada.":" (não é sua para mover agora).");
+ render();
+}
+function useCard(c){
+ if(busy||S.win!==null)return;
+ if(card===c){clear();return render()}
+ S.log=CARDS[c][0]+": "+CARDS[c][2];
+ if(!canPlay(c)){S.log+=S.used?" (já usou uma carta neste turno)":" (não dá para usar agora)";return render()}
+ sel=step=null;card=c;render();
+}
+function render(){
+ const me=mode===1?0:view,mineTurn=S.turn===me;
+ const go=card?(card==="renascer"&&!step?[]:targets(S,card,step)):sel!==null?moves(S,sel).map(m=>m.to):[];
+ const red=S.see&&mineTurn?threats(S):[];
+ const bd=$("board");bd.textContent="";
+ S.b.forEach((_,k)=>{const i=me?W*H-1-k:k,p=S.b[i],b=document.createElement("button");
+  b.className="sq"+(((i%W)+(i/W|0))%2?" d":"")+(i===sel?" sel":"")+(go.includes(i)?" go":"")+(red.includes(i)?" eye":"");
+  b.setAttribute("aria-label",p?NAME[p.type]+(p.side?" rosa":" verde"):"casa vazia "+(k+1));
+  if(p){const tag=(p.frozen?"❄️":"")+(p.shield&&(p.side===me||(S.see&&mineTurn))?"🛡️":"")+(p.asas?"🪶":"")+(p.sopro?"🔥":"");
+   b.innerHTML=token(p.type,p.side)+(tag?'<span class="tag">'+tag+'</span>':"")}
+  b.onclick=()=>tap(i);bd.append(b)});
+ const info=s=>(mode===1?(s?"Computador":"Você"):(s?"Rosa":"Verde"))+" · energia "+S.energy[s]+" · mão "+S.hand[s].length+" · baralho "+S.deck[s].length+" · caídos "+S.grave[s].length;
+ $("top").textContent=info(1-me);$("bottom").textContent=info(me);
+ $("msg").textContent=(S.win!==null?(mode===1?(S.win?"Derrota. ":"Vitória! "):"Vitória do "+(S.win?"Rosa":"Verde")+"! "):S.flip?"Mundo invertido: mova as peças "+(ctrl(S)?"rosas":"verdes")+". ":"")+S.log;
+ $("info").innerHTML=shown?mini(shown)+"<span><b>"+NAME[shown]+"</b><br>"+C[shown][2]+"</span>":"";
+ const ch=$("choices");ch.textContent="";
+ if(mineTurn&&!busy){
+  if(card==="inverter"||card==="oraculo")el(ch,"Usar agora",()=>doCast(card));
+  if(card==="roubo")[...new Set(S.hand[1-S.turn])].forEach(c=>el(ch,"Roubar "+CARDS[c][0],()=>doCast("roubo",null,c)));
+  if(card==="renascer"&&!step)[...new Set(S.grave[S.turn].map(e=>e.type))].filter(t=>t!=="leao").forEach(t=>el(ch,NAME[t],()=>{step={type:t};render()}));
+  if(card==="meta"&&step)PICK.filter(t=>t!==S.b[step.at].type).forEach(t=>el(ch,NAME[t],()=>doCast(card,step.at,t)));
+ }
+ const foe=1-me,open=S.see&&mineTurn;
+ $("foe").innerHTML=S.hand[foe].map(c=>open?'<span class="peek '+LOOK[c][0]+'">'+cardArt(c)+CARDS[c][0]+'</span>':'<span class="back" title="Carta do rival"></span>').join("");
+ const h=$("hand");h.textContent="";
+ S.hand[me].forEach(c=>el(h,cardHTML(c),()=>useCard(c),"card "+LOOK[c][0]+(card===c?" on":"")+(mineTurn&&canPlay(c)?"":" no")));
+ $("pass").disabled=busy||S.win!==null;
+}
+function show(game){$("setup").hidden=game;$("game").hidden=!game}
+function prepare(m){stop();mode=m;busy=false;$("cover").hidden=true;show(false);setup()}
+function start(){stop();S=fresh();view=0;busy=false;shown=null;clear();show(true);$("report").hidden=true;$("cover").hidden=true;render();window.scrollTo?.(0,0);
+ overlay('<h2>A batalha começou!</h2><p>Capture o Leão rival.</p><p>'+(mode===1?"Você começa.":"O Verde começa.")+'</p>',true);later(()=>$("fx").hidden=true,1800)}
+$("m1").onclick=()=>prepare(1);$("m2").onclick=()=>prepare(2);$("new").onclick=()=>prepare(mode);$("go").onclick=start;
+$("pass").onclick=()=>{if(!busy&&S.win===null){S.log="Vez passada.";endTurn(S);after()}};
+$("cvb").onclick=()=>{$("cover").hidden=true};
+prepare(1);
+</script>
+
+</body></html>
