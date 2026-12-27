@@ -1,6 +1,6 @@
 /* Jogo sem internet. Ao atualizar o jogo, mude o número da versão. */
-const VERSAO = "reino-v3";
-const ARQUIVOS = ["./", "index.html", "manifest.webmanifest", "css/estilo.css", "js/artes.js", "js/dados.js", "js/ia.js", "js/regras.js", "js/tela.js", "assets/icones/icone-192.png", "assets/icones/icone-512.png", "assets/personagens/agua.webp", "assets/personagens/arvore.webp", "assets/personagens/coruja.webp", "assets/personagens/dragao.webp", "assets/personagens/fenix.webp", "assets/personagens/fogo.webp", "assets/personagens/golem.webp", "assets/personagens/grifo.webp", "assets/personagens/leao.webp", "assets/personagens/lobo.webp", "assets/personagens/rocha.webp", "assets/personagens/serpente.webp", "assets/personagens/tigre.webp", "assets/personagens/unicornio.webp", "assets/personagens/urso.webp"];
+const VERSAO = "reino-v4";
+const ARQUIVOS = ["./", "index.html", "manifest.webmanifest", "estilo.css", "artes.js", "dados.js", "ia.js", "regras.js", "tela.js", "icone-192.png", "icone-512.png", "agua.webp", "arvore.webp", "coruja.webp", "dragao.webp", "fenix.webp", "fogo.webp", "golem.webp", "grifo.webp", "leao.webp", "lobo.webp", "rocha.webp", "serpente.webp", "tigre.webp", "unicornio.webp", "urso.webp"];
 self.addEventListener("install", e => e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== VERSAO).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
