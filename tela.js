@@ -6,7 +6,7 @@ const P0 = {estrelas:salvo.estrelas || [], exercito:salvo.exercito || ["golem","
 const grava = () => { try { localStorage.setItem("reino2", JSON.stringify(P0)); } catch(e){} };
 let S, sel = null, card = null, step = null, ocupado = false, fase = null, nivel = 1, tudo = false, antes = null, sugestao = null, ficha = null, timers = [], rivalLivre = null;
 
-const img = t => '<img alt="" src="assets/personagens/' + t + '.webp">';
+const img = t => '<img alt="" src="' + t + '.webp">';
 function el(pai, html, fn, cls){ const b = document.createElement("button"); b.innerHTML = html; if(cls) b.className = cls; b.onclick = fn; pai.append(b); return b; }
 function liberado(tipo){
   const set = new Set(INICIAIS[tipo]);

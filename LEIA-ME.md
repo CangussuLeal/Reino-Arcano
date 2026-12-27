@@ -21,11 +21,11 @@ Guarde a chave de assinatura que vem no pacote: ela é necessária para atualiza
 O APK abre o site dentro de um app. Se aparecer a barra de endereço, siga as instruções sobre `assetlinks.json` que vêm no pacote.
 
 ## Onde mexer
-- `js/dados.js`: criaturas, pontos, cartas e fases.
-- `js/regras.js`: movimentos e efeitos.
-- `js/ia.js`: computador.
-- `js/tela.js`: telas e animações.
-- `css/estilo.css`: visual.
-- `assets/personagens/`: imagens (mesmo nome para trocar).
+- `dados.js`: criaturas, pontos, cartas e fases.
+- `regras.js`: movimentos e efeitos.
+- `ia.js`: computador.
+- `tela.js`: telas e animações.
+- `estilo.css`: visual.
+- Imagens de personagens ficam na raiz, com o nome da criatura (por exemplo, `leao.webp`).
 
 Ao publicar uma versão nova, mude `VERSAO` em `sw.js`.
